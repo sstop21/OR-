@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OR 기록실 - TEAM OR 리그</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-sky-100/75 text-slate-800">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    // =========================================================================
+    // [중요] 아래 두 칸에 대표님의 Supabase URL과 API Key를 넣으면
+    // 카톡방 링크로 접속하는 모든 팀원이 별도 설정 없이 즉시 실시간 동기화됩니다!
+    // =========================================================================
+    const DEFAULT_SUPABASE_URL = '';
+    const DEFAULT_SUPABASE_ANON_KEY = '';
+
+    const INITIAL_PLAYERS = [
+      '민껌', '추라', '고니', '공룡', '남북',
+      '마수', '하늘', '목동', '신진', '엄용',
+      '우엔', '정길', '홍만', '열개', '차씨'
+    ];
+
+    const BASELINE_ALL_TIME = {
+      '민껌': { g: 564, w: 307, l: 257, h2h: { '추라': [31, 28], '고니': [27, 20], '공룡': [16, 9], '남북': [6, 7], '마수': [13, 23], '하늘': [20, 12], '목동': [19, 18], '신진': [12, 11], '엄용': [33, 45], '우엔': [94, 51], '정길': [10, 7], '홍만': [15, 20], '열개': [3, 3], '차씨': [7, 8] } },
+      '추라': { g: 512, w: 246, l: 266, h2h: { '민껌': [28, 31], '고니': [12, 16], '공룡': [10, 12], '남북': [5, 6], '마수': [12, 16], '하늘': [23, 20], '목동': [21, 23], '신진': [18, 17], '엄용': [8, 27], '우엔': [47, 42], '정길': [13, 3], '홍만': [41, 45], '열개': [1, 1], '차씨': [5, 5] } },
+      '고니': { g: 255, w: 107, l: 148, h2h: { '민껌': [20, 27], '추라': [16, 12], '공룡': [2, 2], '남북': [4, 7], '마수': [3, 8], '하늘': [14, 20], '목동': [10, 20], '신진': [6, 7], '엄용': [1, 11], '우엔': [10, 14], '정길': [3, 8], '홍만': [14, 21], '열개': [2, 2], '차씨': [4, 0] } },
+      '공룡': { g: 144, w: 73, l: 71, h2h: { '민껌': [9, 16], '추라': [12, 10], '고니': [2, 2], '남북': [4, 2], '마수': [3, 3], '하늘': [1, 2], '목동': [0, 1], '신진': [3, 6], '엄용': [0, 3], '우엔': [13, 6], '정길': [3, 1], '홍만': [20, 14], '열개': [0, 2], '차씨': [2, 1] } },
+      '남북': { g: 149, w: 86, l: 63, h2h: { '민껌': [7, 6], '추라': [6, 5], '고니': [7, 4], '공룡': [2, 4], '마수': [4, 5], '하늘': [6, 1], '목동': [9, 3], '신진': [4, 3], '엄용': [13, 14], '우엔': [9, 3], '정길': [3, 4], '홍만': [12, 8], '열개': [3, 2] } },
+      '마수': { g: 195, w: 110, l: 85, h2h: { '민껌': [23, 13], '추라': [16, 12], '고니': [8, 3], '공룡': [3, 3], '남북': [5, 4], '하늘': [5, 4], '목동': [7, 9], '신진': [7, 3], '엄용': [8, 8], '우엔': [7, 13], '정길': [2, 1], '홍만': [13, 6], '열개': [1, 2], '차씨': [3, 0] } },
+      '하늘': { g: 318, w: 154, l: 164, h2h: { '민껌': [12, 20], '추라': [20, 23], '고니': [20, 14], '공룡': [2, 1], '남북': [1, 6], '마수': [4, 5], '목동': [13, 20], '신진': [6, 9], '엄용': [9, 18], '우엔': [40, 38], '정길': [3, 3], '홍만': [20, 8], '열개': [2, 1], '차씨': [3, 3] } },
+      '목동': { g: 273, w: 147, l: 126, h2h: { '민껌': [18, 19], '추라': [23, 21], '고니': [21, 10], '공룡': [1, 0], '남북': [4, 9], '마수': [8, 7], '하늘': [20, 13], '신진': [4, 14], '엄용': [13, 7], '우엔': [15, 11], '정길': [8, 3], '홍만': [11, 7], '차씨': [3, 6] } },
+      '신진': { g: 240, w: 120, l: 120, h2h: { '민껌': [11, 12], '추라': [17, 18], '고니': [7, 6], '공룡': [6, 3], '남북': [3, 4], '마수': [3, 7], '하늘': [9, 6], '목동': [14, 4], '엄용': [3, 7], '우엔': [28, 29], '정길': [2, 3], '홍만': [16, 21], '열개': [0, 1], '차씨': [1, 4] } },
+      '엄용': { g: 312, w: 198, l: 114, h2h: { '민껌': [45, 32], '추라': [27, 8], '고니': [11, 1], '공룡': [3, 0], '남북': [14, 13], '마수': [8, 8], '하늘': [18, 10], '목동': [8, 12], '신진': [7, 3], '우엔': [19, 7], '정길': [6, 5], '홍만': [30, 18], '열개': [2, 2], '차씨': [4, 1] } },
+      '우엔': { g: 602, w: 260, l: 342, h2h: { '민껌': [51, 94], '추라': [42, 47], '고니': [14, 10], '공룡': [6, 13], '남북': [3, 9], '마수': [13, 7], '하늘': [38, 40], '목동': [11, 15], '신진': [29, 28], '엄용': [7, 19], '정길': [10, 15], '홍만': [12, 21], '열개': [1, 1], '차씨': [21, 23] } },
+      '정길': { g: 126, w: 60, l: 66, h2h: { '민껌': [7, 10], '추라': [3, 13], '고니': [8, 3], '공룡': [1, 3], '남북': [4, 3], '마수': [1, 2], '하늘': [3, 3], '목동': [3, 8], '신진': [3, 2], '엄용': [5, 6], '우엔': [15, 10], '홍만': [9, 4], '열개': [1, 1] } },
+      '홍만': { g: 417, w: 196, l: 221, h2h: { '민껌': [20, 15], '추라': [45, 41], '고니': [21, 14], '공룡': [14, 20], '남북': [8, 12], '마수': [6, 13], '하늘': [8, 20], '목동': [7, 11], '신진': [21, 16], '엄용': [18, 30], '우엔': [21, 12], '정길': [4, 9], '열개': [2, 5], '차씨': [1, 0] } },
+      '열개': { g: 41, w: 23, l: 18, h2h: { '민껌': [3, 3], '추라': [1, 1], '고니': [2, 2], '공룡': [2, 0], '남북': [2, 3], '마수': [2, 1], '하늘': [1, 2], '신진': [1, 0], '엄용': [2, 2], '우엔': [1, 1], '정길': [1, 1], '홍만': [5, 2] } },
+      '차씨': { g: 105, w: 51, l: 54, h2h: { '민껌': [8, 7], '추라': [5, 5], '고니': [0, 4], '공룡': [1, 2], '마수': [0, 3], '하늘': [3, 3], '목동': [6, 3], '신진': [4, 1], '엄용': [1, 4], '우엔': [23, 21], '홍만': [0, 1] } }
+    };
+
+    const BASELINE_2026 = {
+      '민껌': { g: 5, w: 2, l: 3, h2h: { '고니': [1, 1], '엄용': [1, 1], '정길': [0, 1] } },
+      '추라': { g: 0, w: 0, l: 0, h2h: {} },
+      '고니': { g: 8, w: 2, l: 6, h2h: { '민껌': [1, 1], '하늘': [0, 1], '목동': [1, 2], '엄용': [0, 1], '정길': [0, 1] } },
+      '공룡': { g: 0, w: 0, l: 0, h2h: {} },
+      '남북': { g: 0, w: 0, l: 0, h2h: {} },
+      '마수': { g: 0, w: 0, l: 0, h2h: {} },
+      '하늘': { g: 1, w: 1, l: 0, h2h: { '고니': [1, 0] } },
+      '목동': { g: 3, w: 2, l: 1, h2h: { '고니': [2, 1] } },
+      '신진': { g: 0, w: 0, l: 0, h2h: {} },
+      '엄용': { g: 6, w: 4, l: 2, h2h: { '민껌': [1, 0], '고니': [1, 0], '하늘': [0, 1], '정길': [2, 1] } },
+      '우엔': { g: 0, w: 0, l: 0, h2h: {} },
+      '정길': { g: 5, w: 3, l: 2, h2h: { '민껌': [1, 0], '고니': [1, 0], '엄용': [1, 2] } },
+      '홍만': { g: 0, w: 0, l: 0, h2h: {} },
+      '열개': { g: 0, w: 0, l: 0, h2h: {} },
+      '차씨': { g: 0, w: 0, l: 0, h2h: {} }
+    };
+
+    const ARCHIVE_SEASONS = {
+      '2025': {
+        '민껌': { g: 247, w: 141, l: 106, h2h: { '추라': [12, 10], '고니': [16, 9], '공룡': [8, 5], '남북': [3, 4], '마수': [7, 11], '하늘': [11, 5], '목동': [12, 8], '신진': [7, 6], '엄용': [15, 19], '우엔': [35, 16], '정길': [5, 3], '홍만': [7, 8], '차씨': [3, 2] } },
+        '추라': { g: 215, w: 105, l: 110, h2h: { '민껌': [10, 12], '고니': [7, 8], '공룡': [5, 6], '남북': [3, 3], '마수': [6, 7], '하늘': [11, 9], '목동': [9, 10], '신진': [8, 7], '엄용': [4, 13], '우엔': [19, 17], '정길': [6, 1], '홍만': [15, 15], '차씨': [2, 2] } },
+        '고니': { g: 132, w: 58, l: 74, h2h: { '민껌': [9, 16], '추라': [8, 7], '공룡': [1, 1], '남북': [2, 4], '마수': [2, 4], '하늘': [8, 10], '목동': [6, 10], '신진': [4, 4], '엄용': [1, 6], '우엔': [6, 6], '정길': [2, 3], '홍만': [7, 3], '차씨': [2, 0] } },
+        '공룡': { g: 78, w: 41, l: 37, h2h: { '민껌': [5, 8], '추라': [6, 5], '고니': [1, 1], '남북': [2, 1], '마수': [2, 1], '하늘': [1, 1], '신진': [2, 3], '우엔': [8, 4], '정길': [2, 0], '홍만': [11, 12], '차씨': [1, 1] } },
+        '남북': { g: 82, w: 48, l: 34, h2h: { '민껌': [4, 3], '추라': [3, 3], '고니': [4, 2], '공룡': [1, 2], '마수': [2, 3], '하늘': [4, 0], '목동': [5, 2], '신진': [2, 1], '엄용': [7, 8], '우엔': [5, 1], '정길': [2, 2], '홍만': [7, 5], '열개': [2, 2] } },
+        '마수': { g: 108, w: 62, l: 46, h2h: { '민껌': [11, 7], '추라': [7, 6], '고니': [4, 2], '공룡': [1, 2], '남북': [3, 2], '하늘': [3, 2], '목동': [4, 5], '신진': [4, 2], '엄용': [5, 4], '우엔': [4, 7], '정길': [2, 1], '홍만': [11, 6], '차씨': [3, 0] } },
+        '하늘': { g: 162, w: 80, l: 82, h2h: { '민껌': [5, 11], '추라': [9, 11], '고니': [10, 8], '공룡': [1, 1], '남북': [0, 4], '마수': [2, 3], '목동': [7, 10], '신진': [4, 5], '엄용': [5, 9], '우엔': [21, 16], '정길': [2, 1], '홍만': [12, 2], '차씨': [2, 1] } },
+        '목동': { g: 145, w: 79, l: 66, h2h: { '민껌': [8, 12], '추라': [10, 9], '고니': [10, 6], '남북': [2, 5], '마수': [5, 4], '하늘': [10, 7], '신진': [3, 7], '엄용': [8, 4], '우엔': [9, 5], '정길': [5, 1], '홍만': [7, 3], '차씨': [2, 3] } },
+        '신진': { g: 126, w: 64, l: 62, h2h: { '민껌': [6, 7], '추라': [7, 8], '고니': [4, 4], '공룡': [3, 2], '남북': [1, 2], '마수': [2, 4], '하늘': [5, 4], '목동': [7, 3], '엄용': [2, 4], '우엔': [15, 13], '정길': [2, 1], '홍만': [9, 8], '차씨': [1, 2] } },
+        '엄용': { g: 168, w: 109, l: 59, h2h: { '민껌': [19, 15], '추라': [13, 4], '고니': [6, 1], '남북': [8, 7], '마수': [4, 5], '하늘': [9, 5], '목동': [4, 8], '신진': [4, 2], '우엔': [11, 3], '정길': [4, 2], '홍만': [22, 6], '열개': [2, 1], '차씨': [3, 0] } },
+        '우엔': { g: 285, w: 124, l: 161, h2h: { '민껌': [16, 35], '추라': [17, 19], '고니': [6, 6], '공룡': [4, 8], '남북': [1, 5], '마수': [7, 4], '하늘': [16, 21], '목동': [5, 9], '신진': [13, 15], '엄용': [3, 11], '정길': [6, 8], '홍만': [7, 10], '차씨': [23, 10] } },
+        '정길': { g: 68, w: 33, l: 35, h2h: { '민껌': [3, 5], '추라': [1, 6], '고니': [3, 2], '공룡': [0, 2], '남북': [2, 2], '마수': [1, 2], '하늘': [1, 2], '목동': [1, 5], '신진': [1, 2], '엄용': [2, 4], '우엔': [8, 6], '홍만': [9, 4], '열개': [1, 1] } },
+        '홍만': { g: 204, w: 94, l: 110, h2h: { '민껌': [8, 7], '추라': [15, 15], '고니': [3, 7], '공룡': [12, 11], '남북': [5, 7], '마수': [6, 11], '하늘': [2, 12], '목동': [3, 7], '신진': [8, 9], '엄용': [6, 22], '우엔': [10, 7], '정길': [4, 9], '열개': [5, 2], '차씨': [1, 0] } },
+        '열개': { g: 16, w: 9, l: 7, h2h: { '남북': [2, 2], '엄용': [1, 2], '정길': [1, 1], '홍만': [2, 5], '민껌': [3, 0] } },
+        '차씨': { g: 56, w: 25, l: 31, h2h: { '민껌': [2, 3], '추라': [2, 2], '고니': [0, 2], '공룡': [1, 1], '마수': [0, 3], '하늘': [1, 2], '목동': [3, 2], '신진': [2, 1], '엄용': [0, 3], '우엔': [10, 23], '홍만': [0, 1] } }
+      },
+      '2024': {
+        '민껌': { g: 312, w: 164, l: 148, h2h: { '추라': [19, 18], '고니': [10, 10], '공룡': [8, 4], '남북': [3, 3], '마수': [6, 12], '하늘': [9, 7], '목동': [7, 10], '신진': [5, 5], '엄용': [17, 25], '우엔': [59, 35], '정길': [5, 3], '홍만': [8, 12], '열개': [0, 3], '차씨': [4, 6] } },
+        '추라': { g: 297, w: 141, l: 156, h2h: { '민껌': [18, 19], '고니': [5, 8], '공룡': [5, 6], '남북': [2, 3], '마수': [6, 9], '하늘': [12, 11], '목동': [12, 13], '신진': [10, 10], '엄용': [4, 14], '우엔': [28, 25], '정길': [7, 2], '홍만': [26, 30], '열개': [1, 1], '차씨': [3, 3] } },
+        '고니': { g: 115, w: 47, l: 68, h2h: { '민껌': [10, 10], '추라': [8, 5], '공룡': [1, 1], '남북': [2, 3], '마수': [1, 4], '하늘': [6, 9], '목동': [3, 8], '신진': [2, 3], '엄용': [0, 4], '우엔': [4, 8], '정길': [1, 4], '홍만': [7, 18], '열개': [2, 2], '차씨': [2, 0] } },
+        '공룡': { g: 66, w: 32, l: 34, h2h: { '민껌': [4, 8], '추라': [6, 5], '고니': [1, 1], '남북': [2, 1], '마수': [1, 2], '하늘': [0, 1], '목동': [0, 1], '신진': [1, 3], '엄용': [0, 3], '우엔': [5, 2], '정길': [1, 1], '홍만': [9, 2], '열개': [0, 2], '차씨': [1, 0] } },
+        '남북': { g: 67, w: 38, l: 29, h2h: { '민껌': [3, 3], '추라': [3, 2], '고니': [3, 2], '공룡': [1, 2], '마수': [2, 2], '하늘': [2, 1], '목동': [4, 1], '신진': [2, 2], '엄용': [6, 6], '우엔': [4, 2], '정길': [1, 2], '홍만': [5, 3], '열개': [1, 0] } },
+        '마수': { g: 87, w: 48, l: 39, h2h: { '민껌': [12, 6], '추라': [9, 6], '고니': [4, 1], '공룡': [2, 1], '남북': [2, 2], '하늘': [2, 2], '목동': [3, 4], '신진': [3, 1], '엄용': [3, 4], '우엔': [3, 6], '홍만': [2, 0], '열개': [1, 2] } },
+        '하늘': { g: 155, w: 73, l: 82, h2h: { '민껌': [7, 9], '추라': [11, 12], '고니': [9, 6], '공룡': [1, 0], '남북': [1, 2], '마수': [2, 2], '목동': [6, 10], '신진': [2, 4], '엄용': [4, 8], '우엔': [19, 22], '정길': [1, 2], '홍만': [8, 6], '열개': [2, 1], '차씨': [1, 2] } },
+        '목동': { g: 125, w: 66, l: 59, h2h: { '민껌': [10, 7], '추라': [13, 12], '고니': [8, 3], '공룡': [1, 0], '남북': [1, 4], '마수': [4, 3], '하늘': [10, 6], '신진': [1, 7], '엄용': [5, 3], '우엔': [6, 6], '정길': [3, 2], '홍만': [4, 4], '차씨': [1, 3] } },
+        '신진': { g: 114, w: 56, l: 58, h2h: { '민껌': [5, 5], '추라': [10, 10], '고니': [3, 2], '공룡': [3, 1], '남북': [2, 2], '마수': [1, 3], '하늘': [4, 2], '목동': [7, 1], '엄용': [1, 3], '우엔': [13, 16], '정길': [0, 2], '홍만': [7, 13], '열개': [0, 1], '차씨': [0, 2] } },
+        '엄용': { g: 138, w: 85, l: 53, h2h: { '민껌': [25, 17], '추라': [14, 4], '고니': [4, 0], '공룡': [3, 0], '남북': [6, 6], '마수': [4, 3], '하늘': [8, 4], '목동': [3, 5], '신진': [3, 1], '우엔': [8, 4], '정길': [1, 2], '홍만': [8, 12], '열개': [0, 1], '차씨': [1, 1] } },
+        '우엔': { g: 317, w: 136, l: 181, h2h: { '민껌': [35, 59], '추라': [25, 28], '고니': [8, 4], '공룡': [2, 5], '남북': [2, 4], '마수': [6, 3], '하늘': [22, 19], '목동': [6, 6], '신진': [16, 13], '엄용': [4, 8], '정길': [4, 7], '홍만': [5, 11], '열개': [1, 1], '차씨': [0, 13] } },
+        '정길': { g: 53, w: 24, l: 29, h2h: { '민껌': [3, 5], '추라': [2, 7], '고니': [4, 1], '공룡': [1, 1], '남북': [2, 1], '하늘': [2, 1], '목동': [2, 3], '신진': [2, 0], '엄용': [2, 1], '우엔': [7, 4] } },
+        '홍만': { g: 213, w: 102, l: 111, h2h: { '민껌': [12, 8], '추라': [30, 26], '고니': [18, 7], '공룡': [2, 9], '남북': [3, 5], '마수': [0, 2], '하늘': [6, 8], '목동': [4, 4], '신진': [13, 7], '엄용': [12, 8], '우엔': [11, 5], '열개': [0, 3] } },
+        '열개': { g: 25, w: 14, l: 11, h2h: { '민껌': [3, 0], '추라': [1, 1], '고니': [2, 2], '공룡': [2, 0], '남북': [0, 1], '마수': [2, 1], '하늘': [1, 2], '신진': [1, 0], '엄용': [1, 0], '우엔': [1, 1], '홍만': [3, 0] } },
+        '차씨': { g: 49, w: 26, l: 23, h2h: { '민껌': [6, 4], '추라': [3, 3], '고니': [0, 2], '공룡': [0, 1], '하늘': [2, 1], '목동': [3, 1], '신진': [2, 0], '엄용': [1, 1], '우엔': [13, 0] } }
+      }
+    };
+
+    const STORAGE_KEY = 'or_record_room_v1';
+    const CLOUD_CONFIG_KEY = 'or_record_room_cloud_cfg';
+    const cloneData = (obj) => JSON.parse(JSON.stringify(obj));
+
+    const getTodayString = () => {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    };
+
+    const calcWinRate = (w, g) => (!g || g === 0 ? 0 : (w / g) * 100);
+
+    function App() {
+      const [players, setPlayers] = useState(() => {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY))?.players || INITIAL_PLAYERS; } catch (e) { return INITIAL_PLAYERS; }
+      });
+      const [allTimeStats, setAllTimeStats] = useState(() => {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY))?.allTimeStats || cloneData(BASELINE_ALL_TIME); } catch (e) { return cloneData(BASELINE_ALL_TIME); }
+      });
+      const [season2026Stats, setSeason2026Stats] = useState(() => {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY))?.season2026Stats || cloneData(BASELINE_2026); } catch (e) { return cloneData(BASELINE_2026); }
+      });
+      const [matchLogs, setMatchLogs] = useState(() => {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY))?.matchLogs || []; } catch (e) { return []; }
+      });
+
+      const [cloudConfig, setCloudConfig] = useState(() => {
+        if (DEFAULT_SUPABASE_URL && DEFAULT_SUPABASE_ANON_KEY) return { url: DEFAULT_SUPABASE_URL, key: DEFAULT_SUPABASE_ANON_KEY };
+        try { return JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY)) || { url: '', key: '' }; } catch (e) { return { url: '', key: '' }; }
+      });
+
+      const [cloudStatus, setCloudStatus] = useState('disconnected');
+      const [cloudErrorMsg, setCloudErrorMsg] = useState('');
+      const [lastSyncedAt, setLastSyncedAt] = useState(null);
+      const [inputSupabaseUrl, setInputSupabaseUrl] = useState(cloudConfig.url || '');
+      const [inputSupabaseKey, setInputSupabaseKey] = useState(cloudConfig.key || '');
+      const isCloudEnabled = Boolean(cloudConfig.url && cloudConfig.key);
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ players, allTimeStats, season2026Stats, matchLogs })); } catch (e) {}
+      }, [players, allTimeStats, season2026Stats, matchLogs]);
+
+      const buildHeaders = (apiKey, extra = {}) => {
+        const cleanKey = (apiKey || '').trim();
+        const headers = { apikey: cleanKey, ...extra };
+        if (cleanKey.startsWith('eyJ')) headers.Authorization = `Bearer ${cleanKey}`;
+        return headers;
+      };
+
+      const pushStateToCloud = async (nextState, cfg = cloudConfig) => {
+        if (!cfg.url || !cfg.key) return false;
+        try {
+          setCloudStatus('syncing');
+          const cleanUrl = cfg.url.trim().replace(/\/$/, '');
+          const res = await fetch(`${cleanUrl}/rest/v1/or_league_state`, {
+            method: 'POST',
+            headers: buildHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
+            body: JSON.stringify({ id: 'main', payload: nextState, updated_at: new Date().toISOString() })
+          });
+          if (!res.ok) {
+            setCloudStatus('error');
+            setCloudErrorMsg(`서버 응답 오류 (${res.status})`);
+            return false;
+          }
+          setCloudStatus('connected');
+          setCloudErrorMsg('');
+          setLastSyncedAt(new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+          return true;
+        } catch (err) {
+          setCloudStatus('error');
+          setCloudErrorMsg('URL 또는 네트워크를 확인해주세요.');
+          return false;
+        }
+      };
+
+      const fetchStateFromCloud = async (cfg = cloudConfig, isInitial = false) => {
+        if (!cfg.url || !cfg.key) return;
+        try {
+          if (isInitial) setCloudStatus('syncing');
+          const cleanUrl = cfg.url.trim().replace(/\/$/, '');
+          const res = await fetch(`${cleanUrl}/rest/v1/or_league_state?id=eq.main&select=*`, { headers: buildHeaders(cfg.key) });
+          if (!res.ok) {
+            setCloudStatus('error');
+            setCloudErrorMsg(`연결 실패 (${res.status})`);
+            return;
+          }
+          const rows = await res.json();
+          if (rows && rows.length > 0 && rows[0].payload) {
+            const remote = rows[0].payload;
+            if (remote.players) setPlayers(remote.players);
+            if (remote.allTimeStats) setAllTimeStats(remote.allTimeStats);
+            if (remote.season2026Stats) setSeason2026Stats(remote.season2026Stats);
+            if (Array.isArray(remote.matchLogs)) setMatchLogs(remote.matchLogs);
+            setCloudStatus('connected');
+            setCloudErrorMsg('');
+            setLastSyncedAt(new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+          } else if (isInitial) {
+            await pushStateToCloud({ players, allTimeStats, season2026Stats, matchLogs }, cfg);
+          }
+        } catch (err) {
+          setCloudStatus('error');
+          setCloudErrorMsg('연결 오류');
+        }
+      };
+
+      useEffect(() => {
+        if (!isCloudEnabled) { setCloudStatus('disconnected'); return; }
+        fetchStateFromCloud(cloudConfig, true);
+        const timer = setInterval(() => fetchStateFromCloud(cloudConfig, false), 3500);
+        return () => clearInterval(timer);
+      }, [cloudConfig.url, cloudConfig.key]);
+
+      const [activeTab, setActiveTab] = useState('2026');
+      const [archiveYear, setArchiveYear] = useState(null);
+      const [viewMode, setViewMode] = useState('matrix');
+      const [sortBy, setSortBy] = useState('winRate');
+      const [sortOrder, setSortOrder] = useState('desc');
+      const [searchQuery, setSearchQuery] = useState('');
+      const [minGamesFilter, setMinGamesFilter] = useState(false);
+      const [selectedPlayerModal, setSelectedPlayerModal] = useState(null);
+      const [showManageModal, setShowManageModal] = useState(false);
+      const [confirmReset, setConfirmReset] = useState(false);
+      const [deleteTargetId, setDeleteTargetId] = useState(null);
+      const [toast, setToast] = useState(null);
+      const [newPlayerName, setNewPlayerName] = useState('');
+
+      const [matchDate, setMatchDate] = useState(getTodayString());
+      const [playerA, setPlayerA] = useState('민껌');
+      const [playerB, setPlayerB] = useState('고니');
+      const [entryMode, setEntryMode] = useState('single');
+      const [singleResult, setSingleResult] = useState('win');
+      const [seriesWins, setSeriesWins] = useState(2);
+      const [seriesLosses, setSeriesLosses] = useState(1);
+      const [matchMemo, setMatchMemo] = useState('');
+
+      const showToastMessage = (message, type = 'success') => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 3200);
+      };
+
+      const handleSort = (col) => {
+        if (sortBy === col) setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+        else { setSortBy(col); setSortOrder('desc'); }
+      };
+
+      const currentDataset = useMemo(() => {
+        if (archiveYear === '2025') return ARCHIVE_SEASONS['2025'];
+        if (archiveYear === '2024') return ARCHIVE_SEASONS['2024'];
+        return activeTab === 'alltime' ? allTimeStats : season2026Stats;
+      }, [activeTab, archiveYear, allTimeStats, season2026Stats]);
+
+      const leaderboard = useMemo(() => {
+        const list = players.map((name) => {
+          const rec = currentDataset[name] || { g: 0, w: 0, l: 0, h2h: {} };
+          return { name, g: rec.g, w: rec.w, l: rec.l, winRate: calcWinRate(rec.w, rec.g), h2h: rec.h2h || {} };
+        }).filter((item) => {
+          if (searchQuery && !item.name.includes(searchQuery.trim())) return false;
+          if (minGamesFilter && item.g === 0) return false;
+          return true;
+        });
+
+        list.sort((a, b) => {
+          if (sortOrder === 'desc') {
+            if (a.g === 0 && b.g > 0) return 1;
+            if (b.g === 0 && a.g > 0) return -1;
+          }
+          let diff = sortBy === 'winRate' ? a.winRate - b.winRate : sortBy === 'wins' ? a.w - b.w : a.g - b.g;
+          if (Math.abs(diff) < 0.001) diff = a.w - b.w;
+          return sortOrder === 'desc' ? -diff : diff;
+        });
+        return list;
+      }, [players, currentDataset, searchQuery, minGamesFilter, sortBy, sortOrder]);
+
+      const summaryStats = useMemo(() => {
+        let totalGamesSum = 0, activePlayersCount = 0, topWinRatePlayer = null, topWinsPlayer = null;
+        players.forEach((p) => {
+          const rec = currentDataset[p] || { g: 0, w: 0, l: 0 };
+          totalGamesSum += rec.g;
+          if (rec.g > 0) {
+            activePlayersCount += 1;
+            const wr = calcWinRate(rec.w, rec.g);
+            if (!topWinRatePlayer || wr > topWinRatePlayer.wr || (Math.abs(wr - topWinRatePlayer.wr) < 0.001 && rec.w > topWinRatePlayer.w)) {
+              topWinRatePlayer = { name: p, wr, w: rec.w, l: rec.l, g: rec.g };
+            }
+            if (!topWinsPlayer || rec.w > topWinsPlayer.w) topWinsPlayer = { name: p, w: rec.w, g: rec.g };
+          }
+        });
+        return { totalMatches: Math.floor(totalGamesSum / 2), activePlayersCount, topWinRatePlayer, topWinsPlayer };
+      }, [players, currentDataset]);
+
+      const applyMatchDelta = (statsObj, pA, pB, winsA, lossesA) => {
+        const next = cloneData(statsObj);
+        if (!next[pA]) next[pA] = { g: 0, w: 0, l: 0, h2h: {} };
+        if (!next[pB]) next[pB] = { g: 0, w: 0, l: 0, h2h: {} };
+        const games = winsA + lossesA;
+        next[pA].g = Math.max(0, next[pA].g + games);
+        next[pA].w = Math.max(0, next[pA].w + winsA);
+        next[pA].l = Math.max(0, next[pA].l + lossesA);
+        if (!next[pA].h2h[pB]) next[pA].h2h[pB] = [0, 0];
+        next[pA].h2h[pB][0] = Math.max(0, next[pA].h2h[pB][0] + winsA);
+        next[pA].h2h[pB][1] = Math.max(0, next[pA].h2h[pB][1] + lossesA);
+
+        next[pB].g = Math.max(0, next[pB].g + games);
+        next[pB].w = Math.max(0, next[pB].w + lossesA);
+        next[pB].l = Math.max(0, next[pB].l + winsA);
+        if (!next[pB].h2h[pA]) next[pB].h2h[pA] = [0, 0];
+        next[pB].h2h[pA][0] = Math.max(0, next[pB].h2h[pA][0] + lossesA);
+        next[pB].h2h[pA][1] = Math.max(0, next[pB].h2h[pA][1] + winsA);
+        return next;
+      };
+
+      const handleMatchSubmit = async (e) => {
+        e.preventDefault();
+        if (playerA === playerB) return showToastMessage('본인과 상대 선수를 다르게 선택해주세요.', 'error');
+        let winsA = entryMode === 'single' ? (singleResult === 'win' ? 1 : 0) : Number(seriesWins) || 0;
+        let lossesA = entryMode === 'single' ? (singleResult === 'loss' ? 1 : 0) : Number(seriesLosses) || 0;
+        if (winsA + lossesA <= 0) return showToastMessage('최소 1경기 이상의 승/패를 입력해주세요.', 'error');
+
+        const matchYear = matchDate ? matchDate.slice(0, 4) : '2026';
+        const isCurrentSeason = matchYear === '2026';
+        const nextAllTime = applyMatchDelta(allTimeStats, playerA, playerB, winsA, lossesA);
+        const next2026 = isCurrentSeason ? applyMatchDelta(season2026Stats, playerA, playerB, winsA, lossesA) : season2026Stats;
+        const newLog = { id: Date.now().toString(), date: matchDate, season: matchYear, playerA, playerB, winsA, lossesA, memo: matchMemo.trim() };
+        const nextLogs = [newLog, ...matchLogs];
+
+        setAllTimeStats(nextAllTime);
+        if (isCurrentSeason) setSeason2026Stats(next2026);
+        setMatchLogs(nextLogs);
+        setMatchMemo('');
+
+        if (isCloudEnabled) await pushStateToCloud({ players, allTimeStats: nextAllTime, season2026Stats: next2026, matchLogs: nextLogs });
+        showToastMessage(`${playerA} ${winsA}승 ${lossesA}패 (vs ${playerB}) 저장 완료!`);
+      };
+
+      const handleDeleteMatchLog = async (logId) => {
+        const target = matchLogs.find((m) => m.id === logId);
+        if (!target) return;
+        const nextAllTime = applyMatchDelta(allTimeStats, target.playerA, target.playerB, -target.winsA, -target.lossesA);
+        const next2026 = target.season === '2026' ? applyMatchDelta(season2026Stats, target.playerA, target.playerB, -target.winsA, -target.lossesA) : season2026Stats;
+        const nextLogs = matchLogs.filter((m) => m.id !== logId);
+        setAllTimeStats(nextAllTime);
+        if (target.season === '2026') setSeason2026Stats(next2026);
+        setMatchLogs(nextLogs);
+        setDeleteTargetId(null);
+        if (isCloudEnabled) await pushStateToCloud({ players, allTimeStats: nextAllTime, season2026Stats: next2026, matchLogs: nextLogs });
+        showToastMessage('경기 기록이 취소되어 전적이 복원되었습니다.');
+      };
+
+      const handleAddPlayer = async (e) => {
+        e.preventDefault();
+        const trimmed = newPlayerName.trim();
+        if (!trimmed) return;
+        if (players.includes(trimmed)) return showToastMessage('이미 등록된 선수입니다.', 'error');
+        const nextPlayers = [...players, trimmed];
+        const nextAllTime = { ...allTimeStats, [trimmed]: { g: 0, w: 0, l: 0, h2h: {} } };
+        const next2026 = { ...season2026Stats, [trimmed]: { g: 0, w: 0, l: 0, h2h: {} } };
+        setPlayers(nextPlayers); setAllTimeStats(nextAllTime); setSeason2026Stats(next2026); setNewPlayerName('');
+        if (isCloudEnabled) await pushStateToCloud({ players: nextPlayers, allTimeStats: nextAllTime, season2026Stats: next2026, matchLogs });
+        showToastMessage(`'${trimmed}' 선수 등록 완료`);
+      };
+
+      const handleExportCSV = () => {
+        const headers = ['선수명', '2026_경기', '2026_승', '2026_패', '2026_승률(%)', '통산_경기', '통산_승', '통산_패', '통산_승률(%)'];
+        const rows = players.map((p) => {
+          const s26 = season2026Stats[p] || { g: 0, w: 0, l: 0 };
+          const all = allTimeStats[p] || { g: 0, w: 0, l: 0 };
+          return [p, s26.g, s26.w, s26.l, calcWinRate(s26.w, s26.g).toFixed(1), all.g, all.w, all.l, calcWinRate(all.w, all.g).toFixed(1)].join(',');
+        });
+        const blob = new Blob(['\uFEFF' + [headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `OR_기록실_${getTodayString()}.csv`;
+        link.click();
+      };
+
+      const handleSaveCloudConfig = async (e) => {
+        e.preventDefault();
+        const nextCfg = { url: inputSupabaseUrl.trim(), key: inputSupabaseKey.trim() };
+        setCloudConfig(nextCfg);
+        try { localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(nextCfg)); } catch (err) {}
+        if (nextCfg.url && nextCfg.key) {
+          await fetchStateFromCloud(nextCfg, true);
+          showToastMessage('클라우드 실시간 연동 설정 완료!');
+        } else {
+          setCloudStatus('disconnected');
+        }
+      };
+
+      const modalPlayerDetails = useMemo(() => {
+        if (!selectedPlayerModal) return null;
+        const record = currentDataset[selectedPlayerModal] || { g: 0, w: 0, l: 0, h2h: {} };
+        const opponents = players.filter((p) => p !== selectedPlayerModal).map((opp) => {
+          const pair = record.h2h?.[opp] || [0, 0];
+          const w = pair[0] || 0, l = pair[1] || 0, g = w + l;
+          return { opponent: opp, w, l, g, winRate: calcWinRate(w, g) };
+        }).sort((a, b) => (b.g !== a.g ? b.g - a.g : b.winRate - a.winRate));
+        return { name: selectedPlayerModal, record, winRate: calcWinRate(record.w, record.g), opponents };
+      }, [selectedPlayerModal, currentDataset, players]);
+
+      const periodLabel = archiveYear ? `${archiveYear} 시즌 아카이브` : activeTab === 'alltime' ? '통산 누적 기록' : '2026 시즌 기록';
+
+      return (
+        <div className="min-h-screen pb-24 sm:pb-10">
+          {toast && (
+            <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md">
+              <div className={`px-4 py-3.5 rounded-2xl shadow-xl border text-sm font-bold ${toast.type === 'error' ? 'bg-rose-950 border-rose-700 text-rose-100' : 'bg-sky-950 border-sky-600 text-white'}`}>
+                {toast.message}
+              </div>
+            </div>
+          )}
+
+          {/* 상단 짙은 하늘색 헤더 */}
+          <header className="sticky top-0 z-30 bg-gradient-to-r from-sky-800 via-sky-700 to-sky-600 text-white shadow-md">
+            <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+              <div onClick={() => { setActiveTab('2026'); setArchiveYear(null); }} className="flex items-center gap-2.5 cursor-pointer">
+                <span className="text-2xl">🏆</span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-lg sm:text-xl font-black tracking-tight">OR 기록실</h1>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-950/40 border border-sky-300/30">TEAM OR</span>
+                  </div>
+                  <p className="text-[11px] text-sky-100/80 hidden sm:block">시즌 & 통산 상대전적 실시간 누적</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button onClick={() => setShowManageModal(true)} className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${cloudStatus === 'connected' ? 'bg-emerald-500/25 border-emerald-300/40 text-emerald-100' : 'bg-sky-950/40 border-white/20 text-sky-100'}`}>
+                  {cloudStatus === 'connected' ? '🟢 실시간 연동됨' : cloudStatus === 'error' ? '🔴 연결 오류' : '⚪ 로컬 모드'}
+                </button>
+                <button onClick={() => setShowManageModal(true)} className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold border border-white/20 cursor-pointer">
+                  ⚙️ 설정
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-6xl mx-auto px-3.5 sm:px-6 pt-4 space-y-4">
+            {/* 상단 탭 & 시즌 선택 */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="hidden sm:grid grid-cols-3 bg-white p-1.5 rounded-2xl border border-sky-300/70 w-full sm:w-auto sm:min-w-[380px]">
+                <button onClick={() => { setActiveTab('2026'); setArchiveYear(null); }} className={`py-2 px-3 rounded-xl text-sm font-extrabold cursor-pointer ${activeTab === '2026' && !archiveYear ? 'bg-sky-700 text-white' : 'text-slate-600'}`}>2026 시즌</button>
+                <button onClick={() => { setActiveTab('alltime'); setArchiveYear(null); }} className={`py-2 px-3 rounded-xl text-sm font-extrabold cursor-pointer ${activeTab === 'alltime' && !archiveYear ? 'bg-sky-700 text-white' : 'text-slate-600'}`}>통산 기록</button>
+                <button onClick={() => { setActiveTab('entry'); setArchiveYear(null); }} className={`py-2 px-3 rounded-xl text-sm font-extrabold cursor-pointer ${activeTab === 'entry' ? 'bg-sky-700 text-white' : 'text-slate-600'}`}>+ 경기 입력</button>
+              </div>
+
+              {activeTab !== 'entry' && (
+                <div className="flex items-center justify-between sm:justify-end gap-1.5 bg-white sm:bg-transparent px-3 py-2 sm:p-0 rounded-xl border border-sky-200 sm:border-0">
+                  <span className="text-xs font-bold text-sky-900/70">시즌:</span>
+                  <div className="flex gap-1.5">
+                    <button onClick={() => { setActiveTab('2026'); setArchiveYear(null); }} className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${activeTab === '2026' && !archiveYear ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-600 border-sky-200'}`}>2026</button>
+                    <button onClick={() => { setActiveTab('alltime'); setArchiveYear(null); }} className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${activeTab === 'alltime' && !archiveYear ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-600 border-sky-200'}`}>통산</button>
+                    {['2025', '2024'].map((yr) => (
+                      <button key={yr} onClick={() => setArchiveYear(archiveYear === yr ? null : yr)} className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${archiveYear === yr ? 'bg-sky-800 text-white border-sky-800' : 'bg-white text-slate-600 border-sky-200'}`}>{yr}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {activeTab !== 'entry' ? (
+              <>
+                {/* 요약 카드 3종 */}
+                <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
+                  <div className="bg-white rounded-2xl p-3 sm:p-4 border border-sky-300/70">
+                    <p className="text-[10px] sm:text-xs font-bold text-sky-700">{archiveYear ? `${archiveYear} 시즌` : activeTab === 'alltime' ? '통산 누적' : '2026 시즌'}</p>
+                    <p className="text-base sm:text-2xl font-black text-slate-900 mt-0.5">{summaryStats.totalMatches.toLocaleString()}<span className="text-xs font-bold text-slate-500 ml-0.5">경기</span></p>
+                  </div>
+                  <div className="bg-white rounded-2xl p-3 sm:p-4 border border-sky-300/70">
+                    <p className="text-[10px] sm:text-xs font-bold text-sky-700">최고 승률</p>
+                    <p className="text-base sm:text-2xl font-black text-slate-900 mt-0.5 truncate">{summaryStats.topWinRatePlayer ? `${summaryStats.topWinRatePlayer.name} (${summaryStats.topWinRatePlayer.wr.toFixed(1)}%)` : '-'}</p>
+                  </div>
+                  <div className="bg-white rounded-2xl p-3 sm:p-4 border border-sky-300/70">
+                    <p className="text-[10px] sm:text-xs font-bold text-sky-700">최다 승리</p>
+                    <p className="text-base sm:text-2xl font-black text-slate-900 mt-0.5 truncate">{summaryStats.topWinsPlayer ? `${summaryStats.topWinsPlayer.name} (${summaryStats.topWinsPlayer.w}승)` : '-'}</p>
+                  </div>
+                </div>
+
+                {/* 엑셀 양식 상대전적표 / 순위표 */}
+                <div className="bg-white rounded-2xl border border-sky-300/80 shadow-sm overflow-hidden">
+                  <div className="p-3.5 border-b border-sky-200 flex flex-col md:flex-row md:items-center justify-between gap-2.5 bg-sky-50">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm sm:text-base font-black text-sky-950">{periodLabel}</h2>
+                      <div className="inline-flex rounded-xl bg-sky-200/70 p-1">
+                        <button onClick={() => setViewMode('matrix')} className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${viewMode === 'matrix' ? 'bg-sky-700 text-white' : 'text-sky-900'}`}>엑셀 전적표</button>
+                        <button onClick={() => setViewMode('ranking')} className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${viewMode === 'ranking' ? 'bg-sky-700 text-white' : 'text-sky-900'}`}>순위표</button>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-900 bg-white px-2.5 py-1.5 rounded-xl border border-sky-300 cursor-pointer shrink-0">
+                        <input type="checkbox" checked={minGamesFilter} onChange={(e) => setMinGamesFilter(e.target.checked)} />
+                        <span>출전만</span>
+                      </label>
+                      <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="선수 검색..." className="w-full sm:w-40 px-3 py-1.5 text-xs bg-white border border-sky-300 rounded-xl" />
+                    </div>
+                  </div>
+
+                  {viewMode === 'matrix' ? (
+                    <div className="relative overflow-x-auto">
+                      <table className="w-full border-collapse text-xs tabular-nums">
+                        <thead>
+                          <tr className="bg-sky-800 text-white font-bold">
+                            <th className="sticky left-0 z-20 bg-sky-800 py-2.5 px-2.5 text-left min-w-[64px] border-r border-sky-700">선수</th>
+                            <th onClick={() => handleSort('games')} className="sticky left-[64px] z-20 bg-sky-800 py-2.5 px-2 text-center min-w-[38px] border-r border-sky-700 cursor-pointer">G</th>
+                            <th onClick={() => handleSort('wins')} className="sticky left-[102px] z-20 bg-sky-800 py-2.5 px-2 text-center min-w-[64px] border-r border-sky-700 cursor-pointer">총전적</th>
+                            <th onClick={() => handleSort('winRate')} className="sticky left-[166px] z-20 bg-sky-800 py-2.5 px-2 text-center min-w-[52px] border-r-2 border-sky-600 cursor-pointer">승률</th>
+                            {players.map((opp) => (
+                              <th key={opp} className="py-2.5 px-2 text-center min-w-[56px] border-r border-sky-700/80 whitespace-nowrap">{opp}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-sky-200/80">
+                          {leaderboard.map((row) => (
+                            <tr key={row.name} className="hover:bg-sky-100/70">
+                              <td onClick={() => setSelectedPlayerModal(row.name)} className="sticky left-0 z-10 bg-sky-50 py-2.5 px-2.5 font-black text-sky-950 border-r border-sky-200 cursor-pointer whitespace-nowrap">{row.name}</td>
+                              <td onClick={() => setSelectedPlayerModal(row.name)} className="sticky left-[64px] z-10 bg-white py-2.5 px-2 text-center text-slate-600 border-r border-sky-200 cursor-pointer">{row.g}</td>
+                              <td onClick={() => setSelectedPlayerModal(row.name)} className="sticky left-[102px] z-10 bg-white py-2.5 px-2 text-center font-extrabold border-r border-sky-200 whitespace-nowrap cursor-pointer">
+                                <span className="text-sky-700">{row.w}</span>-<span className="text-slate-600">{row.l}</span>
+                              </td>
+                              <td onClick={() => setSelectedPlayerModal(row.name)} className={`sticky left-[166px] z-10 bg-white py-2.5 px-2 text-center font-black border-r-2 border-sky-300 cursor-pointer ${row.g === 0 ? 'text-slate-300' : row.winRate >= 50 ? 'text-sky-700' : 'text-slate-500'}`}>
+                                {row.g > 0 ? `${row.winRate.toFixed(1)}%` : '-'}
+                              </td>
+                              {players.map((opp) => {
+                                if (opp === row.name) return <td key={opp} className="py-2.5 px-1.5 text-center bg-slate-200/70 text-slate-400 border-r border-sky-100">-</td>;
+                                const pair = row.h2h?.[opp];
+                                const w = pair ? pair[0] : 0, l = pair ? pair[1] : 0;
+                                if (w + l === 0) return <td key={opp} className="py-2.5 px-1.5 text-center text-slate-300 border-r border-sky-100">0-0</td>;
+                                return (
+                                  <td key={opp} className={`py-2.5 px-1.5 text-center border-r border-sky-100 whitespace-nowrap font-bold ${w > l ? 'bg-sky-100/75 text-sky-900' : w < l ? 'bg-rose-50/60 text-rose-800' : 'text-slate-700'}`}>
+                                    {w}-{l}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse tabular-nums">
+                        <thead>
+                          <tr className="bg-sky-800 text-[11px] font-bold text-white">
+                            <th className="py-3 px-3 text-center w-12">순위</th>
+                            <th className="py-3 px-2.5">선수</th>
+                            <th onClick={() => handleSort('games')} className="py-3 px-2.5 text-right cursor-pointer">경기</th>
+                            <th onClick={() => handleSort('wins')} className="py-3 px-2.5 text-right cursor-pointer">승</th>
+                            <th className="py-3 px-2.5 text-right">패</th>
+                            <th onClick={() => handleSort('winRate')} className="py-3 px-4 text-right cursor-pointer">승률</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-sky-100 text-sm">
+                          {leaderboard.map((row, idx) => (
+                            <tr key={row.name} onClick={() => setSelectedPlayerModal(row.name)} className="hover:bg-sky-100/70 cursor-pointer">
+                              <td className="py-3 px-3 text-center font-bold text-slate-500">{row.g > 0 ? idx + 1 : '-'}</td>
+                              <td className="py-3 px-2.5 font-extrabold text-slate-900">{row.name}</td>
+                              <td className="py-3 px-2.5 text-right text-slate-600">{row.g}</td>
+                              <td className="py-3 px-2.5 text-right font-extrabold text-sky-700">{row.w}</td>
+                              <td className="py-3 px-2.5 text-right text-slate-500">{row.l}</td>
+                              <td className="py-3 px-4 text-right font-black text-sky-700">{row.g > 0 ? `${row.winRate.toFixed(1)}%` : '-'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              /* 경기 결과 입력 화면 */
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="lg:col-span-7 bg-white rounded-2xl border border-sky-300/80 p-5">
+                  <h2 className="text-lg font-black text-sky-950 mb-4">경기 결과 입력</h2>
+                  <form onSubmit={handleMatchSubmit} className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-extrabold text-sky-950 mb-1">경기 날짜</label>
+                      <input type="date" value={matchDate} onChange={(e) => setMatchDate(e.target.value)} required className="w-full px-3.5 py-3 rounded-xl border border-sky-300 bg-sky-50/50 text-sm font-bold" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-extrabold text-sky-950 mb-1">내 이름 (기준)</label>
+                        <select value={playerA} onChange={(e) => setPlayerA(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-sky-300 text-base font-black text-sky-950">
+                          {players.map((p) => <option key={p} value={p}>{p}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-extrabold text-sky-950 mb-1">상대 선수</label>
+                        <select value={playerB} onChange={(e) => setPlayerB(e.target.value)} className="w-full px-3 py-3 rounded-xl border-2 border-sky-300 text-base font-black text-sky-950">
+                          {players.map((p) => <option key={p} value={p} disabled={p === playerA}>{p}</option>)}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="text-xs font-extrabold text-sky-950">결과 ({playerA} 기준)</label>
+                        <div className="inline-flex rounded-lg bg-sky-100 p-0.5 text-xs font-bold">
+                          <button type="button" onClick={() => setEntryMode('single')} className={`px-2.5 py-1 rounded-md cursor-pointer ${entryMode === 'single' ? 'bg-sky-700 text-white' : 'text-sky-900'}`}>단판 입력</button>
+                          <button type="button" onClick={() => setEntryMode('series')} className={`px-2.5 py-1 rounded-md cursor-pointer ${entryMode === 'series' ? 'bg-sky-700 text-white' : 'text-sky-900'}`}>다전제(연속)</button>
+                        </div>
+                      </div>
+
+                      {entryMode === 'single' ? (
+                        <div className="grid grid-cols-2 gap-3">
+                          <button type="button" onClick={() => setSingleResult('win')} className={`py-4 rounded-2xl border-2 font-black text-base cursor-pointer ${singleResult === 'win' ? 'border-sky-600 bg-sky-700 text-white' : 'border-sky-200 bg-white text-slate-600'}`}>{playerA} 승리 (+1승)</button>
+                          <button type="button" onClick={() => setSingleResult('loss')} className={`py-4 rounded-2xl border-2 font-black text-base cursor-pointer ${singleResult === 'loss' ? 'border-rose-500 bg-rose-600 text-white' : 'border-sky-200 bg-white text-slate-600'}`}>{playerA} 패배 (+1패)</button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-sky-50 border border-sky-200">
+                          <div>
+                            <label className="block text-xs font-bold text-sky-800 mb-1 text-center">{playerA} 승수</label>
+                            <input type="number" min="0" max="50" value={seriesWins} onChange={(e) => setSeriesWins(Math.max(0, Number(e.target.value)))} className="w-full py-2 text-center text-lg font-black rounded-xl border border-sky-300 bg-white" />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-rose-700 mb-1 text-center">{playerA} 패수</label>
+                            <input type="number" min="0" max="50" value={seriesLosses} onChange={(e) => setSeriesLosses(Math.max(0, Number(e.target.value)))} className="w-full py-2 text-center text-lg font-black rounded-xl border border-sky-300 bg-white" />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <input type="text" value={matchMemo} onChange={(e) => setMatchMemo(e.target.value)} placeholder="간단 메모 (선택)" className="w-full px-3.5 py-3 rounded-xl border border-sky-300 text-sm" />
+                    <button type="submit" className="w-full py-4 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white font-black text-base shadow-lg cursor-pointer">기록 저장 및 누적 반영하기</button>
+                  </form>
+                </div>
+
+                {/* 최근 입력 로그 */}
+                <div className="lg:col-span-5 bg-white rounded-2xl border border-sky-300/80 p-5">
+                  <h3 className="text-base font-black text-sky-950 mb-3">입력 로그 ({matchLogs.length}건)</h3>
+                  {matchLogs.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-8 text-center">새로 입력된 경기가 없습니다.</p>
+                  ) : (
+                    <div className="space-y-2 max-h-[420px] overflow-y-auto">
+                      {matchLogs.map((log) => (
+                        <div key={log.id} className="p-3 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between text-xs">
+                          <div>
+                            <span className="text-slate-400 mr-2">{log.date}</span>
+                            <span className="font-black text-slate-900">{log.playerA} {log.winsA}:{log.lossesA} {log.playerB}</span>
+                          </div>
+                          {deleteTargetId === log.id ? (
+                            <div className="flex gap-1">
+                              <button onClick={() => handleDeleteMatchLog(log.id)} className="px-2 py-1 rounded bg-rose-600 text-white font-bold cursor-pointer">삭제</button>
+                              <button onClick={() => setDeleteTargetId(null)} className="px-2 py-1 rounded bg-slate-200 cursor-pointer">취소</button>
+                            </div>
+                          ) : (
+                            <button onClick={() => setDeleteTargetId(log.id)} className="text-rose-500 font-bold cursor-pointer">취소</button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* 모바일 하단 고정 내비게이션 */}
+          <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-sky-200 grid grid-cols-3 h-16">
+            <button onClick={() => { setActiveTab('2026'); setArchiveYear(null); }} className={`flex flex-col items-center justify-center text-xs ${activeTab === '2026' && !archiveYear ? 'text-sky-700 font-black bg-sky-50' : 'text-slate-500'}`}>📅 2026 시즌</button>
+            <button onClick={() => { setActiveTab('alltime'); setArchiveYear(null); }} className={`flex flex-col items-center justify-center text-xs ${activeTab === 'alltime' && !archiveYear ? 'text-sky-700 font-black bg-sky-50' : 'text-slate-500'}`}>🏅 통산 기록</button>
+            <button onClick={() => { setActiveTab('entry'); setArchiveYear(null); }} className={`flex flex-col items-center justify-center text-xs ${activeTab === 'entry' ? 'text-sky-700 font-black bg-sky-50' : 'text-slate-500'}`}>➕ 기록 입력</button>
+          </nav>
+
+          {/* 선수 상세 전적 모달 */}
+          {modalPlayerDetails && (
+            <div onClick={() => setSelectedPlayerModal(null)} className="fixed inset-0 z-40 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+              <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-t-3xl sm:rounded-3xl border border-sky-300 w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+                <div className="p-5 bg-sky-700 text-white flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-sky-200">{periodLabel}</p>
+                    <h3 className="text-xl font-black">{modalPlayerDetails.name} 선수 상대 전적</h3>
+                  </div>
+                  <button onClick={() => setSelectedPlayerModal(null)} className="px-3 py-1.5 rounded-xl bg-white/15 font-bold cursor-pointer">닫기</button>
+                </div>
+                <div className="p-4 overflow-y-auto space-y-2 tabular-nums">
+                  {modalPlayerDetails.opponents.map((item) => (
+                    <div key={item.opponent} className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-sky-200">
+                      <span className="font-extrabold text-slate-900 text-sm">{item.opponent}</span>
+                      {item.g === 0 ? <span className="text-xs text-slate-300">대결 없음</span> : (
+                        <span className="text-sm font-black text-sky-700">{item.w}승 {item.l}패 ({item.winRate.toFixed(0)}%)</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 설정 및 클라우드 연동 모달 */}
+          {showManageModal && (
+            <div onClick={() => setShowManageModal(false)} className="fixed inset-0 z-40 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+              <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-t-3xl sm:rounded-3xl border border-sky-300 w-full max-w-lg max-h-[88vh] overflow-y-auto p-6 space-y-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-black text-sky-950">OR 기록실 관리 & 클라우드 연동</h3>
+                  <button onClick={() => setShowManageModal(false)} className="text-slate-400 font-bold cursor-pointer">닫기</button>
+                </div>
+
+                <form onSubmit={handleSaveCloudConfig} className="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-2.5">
+                  <p className="text-xs font-black text-sky-950">실시간 공유 서버 연결 (Supabase)</p>
+                  <input type="url" value={inputSupabaseUrl} onChange={(e) => setInputSupabaseUrl(e.target.value)} placeholder="Project URL (https://xxxx.supabase.co)" className="w-full px-3 py-2 rounded-xl border border-sky-300 bg-white text-xs" />
+                  <input type="text" value={inputSupabaseKey} onChange={(e) => setInputSupabaseKey(e.target.value)} placeholder="Publishable key 또는 anon key" className="w-full px-3 py-2 rounded-xl border border-sky-300 bg-white text-xs" />
+                  {cloudStatus === 'error' && cloudErrorMsg && <p className="text-xs text-rose-600 font-bold">⚠️ {cloudErrorMsg}</p>}
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-sky-700 text-white text-xs font-extrabold cursor-pointer">클라우드 실시간 동기화 저장 및 연결</button>
+                </form>
+
+                <form onSubmit={handleAddPlayer} className="flex gap-2">
+                  <input type="text" value={newPlayerName} onChange={(e) => setNewPlayerName(e.target.value)} placeholder="신규 선수 닉네임" className="flex-1 px-3 py-2 rounded-xl border border-sky-300 text-sm" />
+                  <button type="submit" className="px-4 py-2 rounded-xl bg-sky-700 text-white text-sm font-extrabold cursor-pointer">선수 추가</button>
+                </form>
+
+                <button onClick={handleExportCSV} className="w-full py-3 rounded-xl bg-sky-100 text-sky-900 border border-sky-300 font-extrabold text-sm cursor-pointer">엑셀(CSV) 파일 다운로드</button>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
